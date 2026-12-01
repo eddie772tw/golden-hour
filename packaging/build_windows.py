@@ -97,16 +97,19 @@ def upstream_files(repo, archive, staging):
     for script, prefix in (
         ("import_maps.py", "game/assets/maps"),
         ("import-v60115-m200.py", "game/assets/upstream-weapons/v60115"),
+        ("import-v71369-rpk.py", "game/assets/upstream-weapons/v71369"),
     ):
         importer = source / "scripts" / script
         if not importer.is_file():
+            continue
+        if script == "import-v71369-rpk.py" and not (source / "game/assets/maps/hotel/3/manifest.json").is_file():
             continue
         subprocess.run([sys.executable, importer, archive], cwd=source, check=True)
         for path in (source / prefix).rglob("*"):
             if path.is_file():
                 files[path.relative_to(source).as_posix()] = path.read_bytes()
     if not files:
-        raise ValueError("No v60115 asset importer produced files from this commit")
+        raise ValueError("No upstream asset importer produced files from this commit")
     return files
 
 
@@ -115,7 +118,7 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT/"dist")
     parser.add_argument("--cache", type=Path, default=Path(os.environ["LOCALAPPDATA"])/"GoldenHourBuild")
     parser.add_argument("--upstream-archive", type=Path,
-                        help="optionally import verified v60115 assets for a local Windows build")
+                        help="optionally import verified v71369 or v60115 assets for a local Windows build")
     args = parser.parse_args()
     upstream = args.upstream_archive.resolve(strict=True) if args.upstream_archive else None
     args.cache.mkdir(parents=True, exist_ok=True)
@@ -138,7 +141,7 @@ def main():
         if upstream:
             with upstream.open("rb") as archive:
                 digest = hashlib.file_digest(archive, "sha256").hexdigest()
-            common["VERSION.txt"] += f"v60115 archive SHA-256 {digest}\n".encode()
+            common["VERSION.txt"] += f"Upstream archive SHA-256 {digest}\n".encode()
         sums = []
         for role, cmd in (("Client","Play.cmd"),("Dedicated-Server","Start-Server.cmd")):
             files = dict(common)

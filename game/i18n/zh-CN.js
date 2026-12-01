@@ -514,6 +514,7 @@ export default {
   "training.failed": "地图加载失败。请选择地图重试。",
   "training.catalogFailed": "地图列表加载失败。仍可进入酒店。",
   "training.map.hotel": "暮色酒店",
+  "training.map.hotelBuiltin": "暮色酒店（内置）",
   "training.map.shipment": "装卸货场",
   "training.map.sublevel-07": "地下变电站",
   "client.solo_training": "单人训练",

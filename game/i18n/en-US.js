@@ -514,6 +514,7 @@ export default {
   "training.failed": "The map could not be loaded. Select a map to try again.",
   "training.catalogFailed": "The map catalog could not be loaded. Hotel is available.",
   "training.map.hotel": "Solstice Hotel",
+  "training.map.hotelBuiltin": "Solstice Hotel (built in)",
   "training.map.shipment": "Shipment",
   "training.map.sublevel-07": "Sublevel 07",
   "client.solo_training": "Solo training",

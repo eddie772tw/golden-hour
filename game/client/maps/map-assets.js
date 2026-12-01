@@ -1,5 +1,6 @@
 const base = new URL("../../assets/maps/", import.meta.url);
 export const BUILTIN_HOTEL = Object.freeze({ id: "hotel", version: "builtin" });
+export const isBakedHotel = ref => ref.id === "hotel" && ref.version === "3";
 
 const sameMap = (a, b) => a.id === b.id && a.version === b.version;
 
@@ -36,6 +37,7 @@ export async function loadMapCatalog({ signal } = {}) {
     if (ids.has(ref.id)) throw Error("Duplicate map in catalog");
     ids.add(ref.id);
   }
+  if (catalog.maps.some(isBakedHotel)) return { ...catalog, maps: [...catalog.maps, BUILTIN_HOTEL] };
   return catalog;
 }
 

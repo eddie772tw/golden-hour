@@ -514,6 +514,7 @@ export default {
   "training.failed": "マップを読み込めへんかったえ。マップを選んでもう一度試してな。",
   "training.catalogFailed": "マップ一覧を読み込めへんかったえ。ホテルは使えますえ。",
   "training.map.hotel": "ソルスティスホテル",
+  "training.map.hotelBuiltin": "ソルスティスホテル（内蔵）",
   "training.map.shipment": "積み降ろし場",
   "training.map.sublevel-07": "地下変電所",
   "client.solo_training": "ソロ訓練",

@@ -50912,6 +50912,10 @@ ${o.filename || ""}:${o.lineno || ""}`;
     const ghMapRuntime = {
       THREE: Ct, createWorld: () => new Mw(), createNav: world => new $9(world),
       hotelRoots: [d.shards, ...i.children.filter(root => !ghSharedRoots.has(root))],
+      hotelReflectionMaterials: new Map([
+        ["marbleFloor", c.marbleFloor], ["oakFloor", c.oakFloor],
+        ["kitchenFloor", c.kitchenFloor], ["terraceStone", c.terraceStone],
+      ]),
       active: null
     };
     let y = new QM(i, a);

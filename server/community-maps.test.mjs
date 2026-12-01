@@ -72,6 +72,30 @@ test("JSON-only catalog validates map content and partitions TDM by exact room r
   assert.deepEqual([...loadMapCatalog(join(root,"unimported")).keys()],["hotel/builtin"]);
 });
 
+test("the baked hotel requires a scene descriptor on the JSON-only dedicated server", t=>{
+  const {root,write}=registry(t);
+  write("catalog.json",{schema:1,maps:[{id:"hotel",version:"2"},{id:"hotel",version:"3"}]});
+  const manifest={schema:1,id:"hotel",name:"Hotel",clientScene:"hotel",worldAsset:"world.json",
+    gameplayAsset:"gameplay.json"};
+  for (const version of ["2","3"]) {
+    const folder=`hotel/${version}`;
+    mkdirSync(join(root,folder),{recursive:true});
+    write(folder+"/manifest.json",{...manifest,version});
+    write(folder+"/world.json",{bounds:{minX:-10,maxX:10,minZ:-10,maxZ:10},colliders:[floor],nodes});
+    write(folder+"/gameplay.json",{spawns});
+  }
+  const warnings=[];
+  const maps=loadMapCatalog(root,warning=>warnings.push(warning));
+  assert.deepEqual([...maps.keys()],["hotel/builtin","hotel/2"]);
+  assert.match(warnings[0],/hotel\/3.*invalid scene descriptor/);
+  write("hotel/3/manifest.json",{...manifest,version:"3",sceneAsset:"assets/maps/hotel/3/scene.glb",
+    sceneBytes:20,sceneSHA256:"0".repeat(64),environment:{background:"1b2228",fogColor:"191919",fogDensity:0.01}});
+  const baked=loadMapCatalog(root).get("hotel/3");
+  assert.equal(baked.ref.clientScene,"hotel");
+  assert.equal(baked.spawns.length,10);
+  assert.equal(baked.colliders.length,1);
+});
+
 test("each room applies its own navigation, spawn, cover, movement, reconnect and settlement",t=>{
   const {maps}=registry(t);
   const career=new Career(":memory:");
