@@ -501,7 +501,7 @@ export class Engine extends EventTarget {
       yaw: Math.atan2(-dir.x, -dir.z), pitch: Math.asin(clamp(dir.y, -1, 1)),
     };
     let pending;
-    if (this.net.originalVersion === "v60115") {
+    if (this.net.versionedOriginal) {
       command.weapon = this.ctx.arsenal.slot.def.profileId || this.ctx.arsenal.slot.def.id;
       if (this.usesShotAcks) {
         command.shotSeq = ++this.shotSeq;

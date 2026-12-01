@@ -1,4 +1,5 @@
 import { serverTarget } from "./server-target.js";
+import { isVersionedOriginal } from "./original-v60115.js";
 
 export const M200 = Object.freeze({
   id: "m200", name: "M200 INTERVENTION", cls: "SNIPER RIFLE", auto: false,
@@ -9,7 +10,7 @@ export const M200 = Object.freeze({
 });
 export const M200_RELOAD = 2.8;
 export const M200_ACTION = 1.25;
-export const m200Enabled = !serverTarget.original || serverTarget.weaponFormat === "v60115";
+export const m200Enabled = !serverTarget.original || isVersionedOriginal(serverTarget.weaponFormat);
 
 const parts = {
   optic: { m200scope: "FACTORY SCOPE", m200prism: "PRISM SCOPE", m200long: "LONG-RANGE SCOPE" },

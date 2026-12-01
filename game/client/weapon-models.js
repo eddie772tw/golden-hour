@@ -11,8 +11,9 @@ export const models = {
     range:[20,38], hip:[1.25,2.4], ads:0.65, recoilScale:0.75 },
 };
 export const factoryNames = { ar:"KR-7 CARBINE", smg:"VESPER 9", shotgun:"M12 BREACHER", pistol:"STRIX 9", ...(m200Enabled && { m200:M200.name }) };
-export const familyOf = id => Object.hasOwn(models,id) ? models[id].family : id;
-export const weaponName = id => models[id]?.name ?? factoryNames[id] ?? (id === "m200" ? M200.name : undefined);
+export const familyOf = id => id === "rpk" ? "ar" : Object.hasOwn(models,id) ? models[id].family : id;
+const originalNames = { m200: M200.name, rpk: "RPK LIGHT MACHINE GUN" };
+export const weaponName = id => models[id]?.name ?? factoryNames[id] ?? originalNames[id];
 const storageKey = "gh_weapon_models_v1";
 const selected = {};
 try {

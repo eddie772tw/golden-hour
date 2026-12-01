@@ -2,7 +2,7 @@ import { protocolError } from "../i18n/errors.js";
 import { RTCTransport } from "./webrtc.js";
 import { SocketTransport } from "./socket-transport.js";
 import { originalSocketURL } from "./api-config.js";
-import { decodeOriginalCosmetic, decodeZombieRecords, matchOriginalV60115Room, originalV60115Build, originalV60115Catalog,
+import { decodeOriginalCosmetic, decodeZombieRecords, isVersionedOriginal, matchOriginalV60115Room, originalWeaponBuilds, originalV60115Catalog,
   originalV60115Hello, originalV60115Room, originalV60115SnapshotLayout,
   validateOriginalV60115Welcome } from "./original-v60115.js";
 
@@ -77,7 +77,7 @@ export function decodeSnapshot(bytes, weaponFormat = "community") {
     v.getUint8(2) !== 1
   )
     return null;
-  const extended = coop || weaponFormat === "v60115";
+  const extended = coop || isVersionedOriginal(weaponFormat);
   const layout = extended ? originalV60115SnapshotLayout(v) : null;
   const count = v.getUint8(13);
   if (v.getUint8(12) > 3 || (extended ? !layout :
@@ -131,8 +131,9 @@ export class Connection extends EventTarget {
     super();
     this.original = original;
     this.originalVersion = original ? originalVersion : null;
+    this.versionedOriginal = isVersionedOriginal(this.originalVersion);
     this.toyIdentity = toyIdentity;
-    this.originalCatalog = this.originalVersion === "v60115" && originalCatalog ? originalV60115Catalog(originalCatalog) : null;
+    this.originalCatalog = this.versionedOriginal && originalCatalog ? originalV60115Catalog(originalCatalog, this.originalVersion) : null;
     this.coopSnapshot = false;
     this.connectTimeoutMs = connectTimeoutMs;
     this.leaveTimeoutMs = leaveTimeoutMs;
@@ -174,7 +175,7 @@ export class Connection extends EventTarget {
   }
   checkSupport() {
     if (typeof globalThis.WebTransport !== "function" && typeof globalThis.RTCPeerConnection !== "function" &&
-        !(this.originalVersion === "v60115" && typeof globalThis.WebSocket === "function"))
+        !(this.versionedOriginal && typeof globalThis.WebSocket === "function"))
       throw Error(
         "当前浏览器不支持 WebTransport 或 WebRTC，请更新浏览器后重试。",
       );
@@ -184,19 +185,19 @@ export class Connection extends EventTarget {
   async connect(hello, config) {
     if (this.intentional) this.retry = 0;
     this.checkSupport();
-    if (this.originalVersion === "v60115") {
+    if (this.versionedOriginal) {
       const pendingGeneration = this.generation;
       const identity = await this.toyIdentity?.();
       if (pendingGeneration !== this.generation) throw Error("连接已取消。");
       // A caller-supplied hello.uid is never an identity provider.
-      originalV60115Hello(hello, identity);
+      originalV60115Hello(hello, identity, this.originalVersion);
       const kinds = [];
       const socket = typeof globalThis.WebSocket === "function" && originalSocketURL(config);
       const rtc = config.rtc && typeof globalThis.RTCPeerConnection === "function";
       if (hello.resume && socket && this.metrics.transport === "websocket") kinds.push("websocket");
       if (rtc) kinds.push("webrtc");
       if (socket && !kinds.includes("websocket")) kinds.push("websocket");
-      if (!kinds.length) throw Error("v60115 服务器未提供可用的 WebRTC 或 WebSocket。");
+      if (!kinds.length) throw Error("原服未提供可用的 WebRTC 或 WebSocket。");
       for (const [index, kind] of kinds.entries()) {
         const attempt = this.generation + 1;
         try {
@@ -231,8 +232,8 @@ export class Connection extends EventTarget {
     this.staleAt = null;
     this.lastSnapshotAt = performance.now();
     this.healthySince = null;
-    this.hello = this.originalVersion === "v60115" ? originalV60115Hello(hello, identity) : { ...hello };
-    if (this.originalVersion === "v60115") delete this.hello.uid;
+    this.hello = this.versionedOriginal ? originalV60115Hello(hello, identity, this.originalVersion) : { ...hello };
+    if (this.versionedOriginal) delete this.hello.uid;
     this.config = config;
     const generation = ++this.generation;
     this.emit("status", "正在连接服务器…");
@@ -345,17 +346,17 @@ export class Connection extends EventTarget {
   }
   send(message, toyIdentity) {
     if (!this.writer) return Promise.reject(Error("尚未连接服务器"));
-    if (this.originalVersion === "v60115") {
-      if (message.type === "hello") message = originalV60115Hello(message, toyIdentity);
+    if (this.versionedOriginal) {
+      if (message.type === "hello") message = originalV60115Hello(message, toyIdentity, this.originalVersion);
       if (message.type === "equip" || message.type === "shot") {
-        const weapon = encodeWeaponIndex(message.weapon, "v60115") !== undefined ? message.weapon : familyOf(message.weapon);
-        if (encodeWeaponIndex(weapon, "v60115") === undefined) return Promise.reject(Error("v60115 不支持此武器。"));
+        const weapon = encodeWeaponIndex(message.weapon, this.originalVersion) !== undefined ? message.weapon : familyOf(message.weapon);
+        if (encodeWeaponIndex(weapon, this.originalVersion) === undefined) return Promise.reject(Error("原服不支持此武器。"));
         message = message.type === "equip"
-          ? { type: "equip", weapon, m200Build: originalV60115Build(message.m200Build) }
+          ? { type: "equip", weapon, ...originalWeaponBuilds(message, this.originalVersion) }
           : { type: "shot", weapon, tick: message.tick, yaw: message.yaw, pitch: message.pitch, shotSeq: message.shotSeq };
       }
       if (message.type === "loadout")
-        message = { type: "loadout", m200Build: originalV60115Build(message.m200Build) };
+        message = { type: "loadout", ...originalWeaponBuilds(message, this.originalVersion) };
     } else if (this.original) {
       if (message.type === "equip") message = { ...message, weapon: familyOf(message.weapon) };
       // Original servers have no local admission/account protocol. Never send
@@ -445,7 +446,7 @@ export class Connection extends EventTarget {
           buffer = buffer.slice(n + 1);
           if (!line) continue;
           const e = JSON.parse(line);
-          if (this.originalVersion === "v60115") {
+          if (this.versionedOriginal) {
             if (e.type === "welcome") validateOriginalV60115Welcome(e);
             if (e.type === "room") {
               if (this.originalCatalog) matchOriginalV60115Room(e, this.originalCatalog);
@@ -496,8 +497,8 @@ export class Connection extends EventTarget {
       while (generation === this.generation) {
         const { value, done } = await reader.read();
         if (done || generation !== this.generation || this.failedGeneration === generation) break;
-        if (this.originalVersion === "v60115") {
-          const shot = decodeOriginalCosmetic(value);
+        if (this.versionedOriginal) {
+          const shot = decodeOriginalCosmetic(value, this.originalVersion);
           if (shot) {
             this.emit("event", shot);
             continue;

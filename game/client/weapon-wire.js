@@ -5,6 +5,7 @@ export const WEAPON_WIRE_IDS = Object.freeze({
   community: Object.freeze([...base, "gbull", "chingi", "linbei", "m200"]),
   v49221: Object.freeze(base),
   v60115: Object.freeze([...base, "m200"]),
+  v71369: Object.freeze([...base, "m200", "rpk"]),
 });
 
 export function encodeWeaponIndex(id, format = "community") {

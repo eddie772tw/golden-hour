@@ -82,9 +82,9 @@ The November 17 live run passed: real WebRTC join, 112 snapshots, movement ACK 3
 
 The opt-in live check now observes 60 seconds by default (`GH_LIVE_SECONDS`, 1–300), requires fresh snapshots at the end, and separately reports reconnects. `GH_LIVE_HEADED=1` shows its independent browser. See the [subsequent recovery investigation](original-network-recovery.md) for bounded stall recovery and unresolved original-server latency.
 
-## v60115 公開目錄與協定
+## v71369 公開目錄與協定
 
-大廳可以獨立選擇 v60115。此模式從固定正式端點讀取公開配置和版本化地圖目錄，保留正常 TLS 驗證，並提供原站入口。這輪的 v60115 支援範圍是公開預覽和本機協定驗證，Toy 登入、授權與正式入房驗收暫緩。
+大廳可選擇 v71369。此模式透過本機伺服器從固定正式端點讀取公開配置和版本化地圖目錄，保留正常 TLS 驗證，並提供原站入口。聯機協定測試使用本機替身。Toy 登入、授權接入與正式入房驗收暫緩。
 
 新版封包驗證依照 2026-11-25 客戶端封存。hello 的地圖／模式選擇、Toy UID、武器協定 2、shot ACK 與特效資料報能力分開處理。房間的地圖版本與模式適配器可和公開目錄核對。WebRTC 與同一批准 origin 的 WebSocket 可在本機替身中切換及續接，且與社群登入獨立。既有 v49221 仍使用上文的路徑。
 
@@ -92,11 +92,11 @@ The opt-in live check now observes 60 seconds by default (`GH_LIVE_SECONDS`, 1�
 
 同日的原站 Edge 紀錄顯示，`hotel@2` 編隊大廳在 WebRTC offer 回 `200` 後，經 `/api/socket` 升級為 WebSocket（`101`，子協定 `gh-pvp-v1`），並收到 704 位元組的 `kind 4` 大廳快照。標頭顯示十筆玩家紀錄和零筆感染者紀錄，封包長度與十個射擊 ACK 欄位吻合。自動測試採用同版型及合成玩家資料。
 
-2026-12-01（Asia/Taipei）原站已切換至 `v71369`。原先的 v60115 位址對 `/api/config`、`/api/catalog`、`/api/health` 都回 `404`。新版入口宣告的位址可在正常 TLS 驗證下讀到三個端點，目錄仍只有 `hotel@3`、`shipment@3`、`sublevel-07@4` 三張 TDM，灰港尚未公告。新版酒店有新的場景描述，武器索引新增 RPK（`5`）。本分支的協定與素材驗證目前以 `v60115` 為版本基準。 [新版原站客戶端](https://www.bilibilitoy.com/toy/golden-hour/54263300497408-v71369/index.html)
+2026-12-01（Asia/Taipei）原站已切換至 `v71369`。原先的 v60115 位址對 `/api/config`、`/api/catalog`、`/api/health` 都回 `404`。新版入口宣告的位址可在正常 TLS 驗證下讀到三個端點，目錄仍只有 `hotel@3`、`shipment@3`、`sublevel-07@4` 三張 TDM，灰港尚未公告。公開預覽驗證新版酒店場景描述，快照與特效封包依 v71369 的武器表解讀 RPK（索引 `5`），保留歷史 v60115 和社群封包的武器編號。 [新版原站客戶端](https://www.bilibilitoy.com/toy/golden-hour/54263300497408-v71369/index.html)
 
-## v60115 原服驗收與灰港資產檢查
+## 公開目錄與灰港資產檢查
 
-公開檢查會向固定的正式端點讀取 `/api/config` 和 `/api/catalog`。輸出列出協定與傳輸能力、目錄中的地圖版本及是否宣告 `zombie-coop`。本機模式也可讀取原作者提供的目錄與素材，方便在正式上線前驗證。
+公開檢查預設向 v71369 的固定正式端點讀取 `/api/config` 和 `/api/catalog`。輸出列出協定與傳輸能力、目錄中的地圖版本及是否宣告 `zombie-coop`。本機模式也可讀取原作者提供的目錄與素材，方便在正式上線前驗證。以 `--release v60115` 選用舊版條件。
 
 ```powershell
 node scripts/check_original_readiness.mjs
@@ -105,6 +105,6 @@ node scripts/check_original_readiness.mjs --catalog C:/test/catalog.json --asset
 
 `--assets-root` 指向含 `assets/` 的目錄。每張圖的資料以目錄所列的 `assets/maps/<map-id>/<version>/` 為準。把同版本的 `/api/maps/<map-id>?v=<version>` JSON 保存至同層的 `map-data.json`，並放入 `scene.glb`、`actors.json` 及其中宣告的 GLB。工具驗證目錄與場景版本一致、碰撞與導航資料、P3 撤離錨點、場景及 walker、runner、brute 三種感染者各兩個 LOD 的大小和 SHA-256。結果會逐檔標出缺件或校驗錯誤。退出碼 2 表示未公告合作地圖或仍缺可驗證的素材。退出碼 1 表示目錄讀取、解析或參數錯誤。退出碼 0 表示素材檢查通過。
 
-若固定的 v60115 公開端點回傳 `404`，預設指令會以退出碼 1 回報讀取錯誤。仍可用 `--catalog` 檢查獨立取得的公開目錄，確認有哪些地圖與模式。
+舊 v60115 公開端點回傳 `404` 時，指定 `--release v60115` 會以退出碼 1 回報讀取錯誤。若要檢查已封存的舊版目錄，可一併指定 `--catalog`。
 
 灰港玩法驗收需要原作者提供可供本專案使用的同版本目錄、素材與四席、波次及撤離規則。素材檢查通過後，再核對場景渲染、四人波次與撤離。

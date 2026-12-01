@@ -3,7 +3,8 @@ import { open } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { ORIGINAL_V60115_ORIGIN, originalV60115Catalog } from "../game/client/original-v60115.js";
+import { LATEST_ORIGINAL, ORIGINAL_V60115, ORIGINAL_PUBLIC_ORIGINS, isVersionedOriginal,
+  originalV60115Catalog } from "../game/client/original-v60115.js";
 
 const modeId = "zombie-coop";
 const rigKinds = ["walker", "runner", "brute"];
@@ -34,8 +35,8 @@ async function readBounded(path, maxBytes) {
   }
 }
 
-async function publicJSON(path) {
-  const response = await fetch(new URL(path, ORIGINAL_V60115_ORIGIN), {
+async function publicJSON(origin, path) {
+  const response = await fetch(new URL(path, origin), {
     credentials: "omit", redirect: "error", signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) throw Error(path + " returned HTTP " + response.status);
@@ -122,8 +123,8 @@ async function inspectAssets(map, assetRoot) {
   return checks;
 }
 
-export async function inspectOriginalReadiness(catalog, assetRoot) {
-  const { maps, modes } = originalV60115Catalog(catalog);
+export async function inspectOriginalReadiness(catalog, assetRoot, release = ORIGINAL_V60115) {
+  const { maps, modes } = originalV60115Catalog(catalog, release);
   const adapter = modes.find(mode => mode.id === modeId)?.clientAdapter;
   const catalogMaps = maps.map(({ id, version, modes }) => ({ id, version, modes }));
   const cooperation = [];
@@ -139,20 +140,25 @@ export async function inspectOriginalReadiness(catalog, assetRoot) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { catalog: { type: "string" }, "assets-root": { type: "string" } } });
+  const { values } = parseArgs({ options: {
+    release: { type: "string", default: LATEST_ORIGINAL }, catalog: { type: "string" }, "assets-root": { type: "string" },
+  } });
+  const { release } = values;
+  if (!isVersionedOriginal(release)) throw Error("Unsupported original release: " + release);
   let catalog, transport;
   if (values.catalog) {
     catalog = JSON.parse(await readBounded(values.catalog, jsonLimit));
   } else {
-    const [config, liveCatalog] = await Promise.all([publicJSON("/api/config"), publicJSON("/api/catalog")]);
-    if (config?.protocol !== 1) throw Error("Unsupported v60115 protocol");
+    const origin = ORIGINAL_PUBLIC_ORIGINS[release];
+    const [config, liveCatalog] = await Promise.all([publicJSON(origin, "/api/config"), publicJSON(origin, "/api/catalog")]);
+    if (config?.protocol !== 1) throw Error("Unsupported " + release + " protocol");
     catalog = liveCatalog;
     transport = { protocol: config.protocol, preferredTransport: config.preferredTransport,
       webrtcAdvertised: typeof config.rtc?.url === "string" && config.rtc.url.length > 0,
       websocketAdvertised: config.websocket === true };
   }
-  const report = await inspectOriginalReadiness(catalog, values["assets-root"]);
-  console.log(JSON.stringify({ source: values.catalog ? "local-catalog" : "official-public-get",
+  const report = await inspectOriginalReadiness(catalog, values["assets-root"], release);
+  console.log(JSON.stringify({ release, source: values.catalog ? "local-catalog" : "official-public-get",
     ...(transport && { transport }), ...report }, null, 2));
   if (!report.cooperation.length || report.cooperation.some(map => map.status !== "assets-verified"))
     process.exitCode = 2;

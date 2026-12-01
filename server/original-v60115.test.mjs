@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadApiConfig, originalSocketURL } from "../game/client/api-config.js";
-import { connectionTarget } from "../game/client/server-target.js";
+import { connectionTarget, targetURL } from "../game/client/server-target.js";
 import { Connection, decodeSnapshot } from "../game/client/net.js";
 import { decodeOriginalCosmetic, matchOriginalV60115Room, originalV60115Catalog,
-  originalV60115Hello, ORIGINAL_V60115_ORIGIN } from "../game/client/original-v60115.js";
+  originalV60115Hello, ORIGINAL_PUBLIC_ORIGINS, ORIGINAL_V60115_ORIGIN } from "../game/client/original-v60115.js";
 
 const page = "http://localhost:47119/";
 const remote = "http://localhost:47120/";
@@ -99,6 +99,39 @@ test("v60115 decodes a 704-byte TDM lobby snapshot with ten shot ACK slots", () 
   assert.equal(decoded.zombies, undefined);
   assert.equal(decodeSnapshot(bytes.subarray(0, 700), "v60115"), null);
   assert.equal(decodeSnapshot(bytes, "v49221"), null);
+});
+
+test("v71369 binds its own origin, hotel scene descriptor and RPK packet index", async () => {
+  const origin = ORIGINAL_PUBLIC_ORIGINS.v71369;
+  const target = targetURL(page, true, origin, "v71369");
+  assert.equal(connectionTarget(target).weaponFormat, "v71369");
+  assert.equal(connectionTarget(targetURL(page, true, origin, "v60115")).version, "v71369");
+  const hotel = { id: "hotel", name: "Hotel", version: "3", clientScene: "hotel", modes: ["tdm"],
+    sceneAsset: "assets/maps/hotel/3/scene.glb", sceneSHA256: "a".repeat(64), sceneBytes: 4096,
+    environment: { background: "4d3326", fogColor: "4d3326", fogDensity: 0.0048 } };
+  const catalog = { defaultMap: "hotel", defaultMode: "tdm", maps: [hotel],
+    modes: [{ id: "tdm", name: "TDM", clientAdapter: "teams" }] };
+  assert.equal(originalV60115Catalog(catalog, "v71369").maps[0].version, "3");
+  assert.throws(() => originalV60115Catalog({ ...catalog, maps: [{ ...hotel, sceneAsset: "../scene.glb" }] }, "v71369"), /场景/);
+  assert.throws(() => originalV60115Catalog({ ...catalog, maps: [{ ...hotel, environment: {} }] }, "v71369"), /场景/);
+
+  const snapshot = snapshotPacket();
+  snapshot[24 + 58] = 5;
+  assert.equal(decodeSnapshot(snapshot, "v71369").players[0].weapon, "rpk");
+  assert.equal(decodeSnapshot(snapshot, "v60115"), null);
+  assert.equal(decodeSnapshot(snapshot, "community-coop").players[0].weapon, "chingi");
+  const cosmetic = cosmeticPacket();
+  cosmetic[8] = 5;
+  assert.equal(decodeOriginalCosmetic(cosmetic, "v71369").weapon, "rpk");
+  assert.equal(decodeOriginalCosmetic(cosmetic, "v60115"), null);
+  const command = { ...hello, rpkBuild: { optic: "rpkprism", magazine: "rpk40", uid: identity } };
+  assert.deepEqual(originalV60115Hello(command, identity, "v71369").rpkBuild,
+    { optic: "rpkprism", magazine: "rpk40" });
+  assert.equal(originalV60115Hello(command, identity).rpkBuild, undefined);
+  const config = await loadApiConfig(origin, page, () => new Response(JSON.stringify({
+    protocol: 1, websocket: true, rtc: { url: "/api/rtc/offer" },
+  }), headers), { originalVersion: "v71369" });
+  assert.equal(originalSocketURL(config).href, origin.replace("https:", "wss:") + "/api/socket");
 });
 
 test("modern socket only uses the approved origin; RTC failure falls back and reconnect resumes the same seat", async t => {

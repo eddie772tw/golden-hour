@@ -23,13 +23,14 @@ import { serverTarget, targetURL } from "./server-target.js";
 
 const net = new Connection();
 const engine = new CompetitiveEngine(net);
-import { ORIGINAL_V60115, ORIGINAL_V60115_IDENTITY, ORIGINAL_V60115_ORIGIN,
+import { isVersionedOriginal, LATEST_ORIGINAL, ORIGINAL_PUBLIC_ORIGINS, ORIGINAL_V60115_IDENTITY,
   ORIGINAL_V60115_SITE, originalV60115Catalog } from "./original-v60115.js";
 
 import { COOP_MODE, COOP_NAME, coopStatus, supportsCoop, installCoopPresentation } from "./community-coop.js";
 
 let disposeCoop;
-const previewOriginal = serverTarget.version === ORIGINAL_V60115;
+const originalRelease = serverTarget.version;
+const previewOriginal = isVersionedOriginal(originalRelease);
 const account = new ToyAccount({sdk:serverTarget.original ? null : fixture()});
 const onlineKills = new OnlineKills(account);
 const reportGate = new MatchReportGate();
@@ -247,17 +248,19 @@ if (serverTarget.original) {
 const targetForm=document.createElement("form");
 targetForm.id="server-target";
 targetForm.innerHTML=`<details><summary></summary>
-  <label class="row online-field"><span data-server-label="mode"></span><select id="server-mode"><option value="local"></option><option value="original"></option><option value="v60115">原版 v60115</option></select></label>
+  <label class="row online-field"><span data-server-label="mode"></span><select id="server-mode"><option value="local"></option><option value="original"></option><option value="${LATEST_ORIGINAL}">原版 ${LATEST_ORIGINAL}</option></select></label>
   <label class="row online-field"><span data-server-label="address"></span><input id="server-origin" type="url" spellcheck="false" autocomplete="url"></label>
   <button class="btn" id="server-apply" type="submit"></button>
   </details><p id="server-policy" role="status"></p>`;
 bind(targetForm.querySelector("summary"),"server.target");
 for (const label of targetForm.querySelectorAll("[data-server-label]")) bind(label,"server."+label.dataset.serverLabel);
 const targetMode=targetForm.querySelector("#server-mode"), targetOrigin=targetForm.querySelector("#server-origin");
-for (const option of targetMode.options) if (option.value !== ORIGINAL_V60115) bind(option,"server."+option.value);
+for (const option of targetMode.options) if (!isVersionedOriginal(option.value)) bind(option,"server."+option.value);
+if (previewOriginal && originalRelease !== LATEST_ORIGINAL)
+  targetMode.add(new Option("原版 " + originalRelease, originalRelease));
 bind(targetForm.querySelector("#server-apply"),"server.apply");
 bind(targetForm.querySelector("#server-policy"),serverTarget.original ? "server.originalWeapons" : "server.localWeapons");
-targetMode.value=previewOriginal ? ORIGINAL_V60115 : serverTarget.original ? "original" : "local";
+targetMode.value=previewOriginal ? originalRelease : serverTarget.original ? "original" : "local";
 // This is the API origin declared by the archived original HTML. Selection is
 // explicit; merely opening the client never contacts this endpoint.
 targetOrigin.value=serverTarget.original ? serverTarget.origin : ORIGINAL_ORIGIN;
@@ -265,7 +268,7 @@ targetOrigin.disabled=!serverTarget.original;
 targetMode.onchange=()=>{
   targetOrigin.disabled=targetMode.value==="local";
   if (targetMode.value!== "local")
-    targetOrigin.value=targetMode.value===ORIGINAL_V60115 ? ORIGINAL_V60115_ORIGIN : ORIGINAL_ORIGIN;
+    targetOrigin.value=ORIGINAL_PUBLIC_ORIGINS[targetMode.value] ?? ORIGINAL_ORIGIN;
 };
 targetForm.onsubmit=event=>{
   event.preventDefault();
@@ -395,28 +398,28 @@ function setJoinBusy() {
     button.disabled = busy || button.dataset.joinable !== "true";
 }
 async function previewOriginalService() {
-  if (serverTarget.origin !== ORIGINAL_V60115_ORIGIN) {
-    label("online-directory-status", "v60115 的预览只读取正式原服公开目录。");
+  if (serverTarget.origin !== ORIGINAL_PUBLIC_ORIGINS[originalRelease]) {
+    label("online-directory-status", "此预览只读取正式原服公开目录。");
     return;
   }
-  label("online-directory-status", "正在读取 v60115 公开配置与目录…");
+  label("online-directory-status", `正在读取 ${originalRelease} 公开配置与目录…`);
   const read = async endpoint => {
-    const response = await fetch("/api/original/v60115/" + endpoint, {
+    const response = await fetch(`/api/original/${originalRelease}/${endpoint}`, {
       credentials: "omit", redirect: "error", signal: AbortSignal.timeout(7000),
     });
-    if (!response.ok) throw Error("v60115 公开 API 不可用");
+    if (!response.ok) throw Error("原服公开 API 不可用");
     return response.json();
   };
   try {
     const [config, value] = await Promise.all([read("config"), read("catalog")]);
-    if (config.protocol !== 1) throw Error("不支持的 v60115 联机协议");
-    const catalog = originalV60115Catalog(value);
+    if (config.protocol !== 1) throw Error("不支持的原服联机协议");
+    const catalog = originalV60115Catalog(value, originalRelease);
     const modes = catalog.modes.map(mode => mode.name).join("／");
     const missingCoop = !catalog.modes.some(mode => mode.id === COOP_MODE);
-    label("online-directory-status", `v60115 公开服务可用 · ${catalog.maps.length} 张地图 · ${modes}` +
+    label("online-directory-status", `${originalRelease} 公开服务可用 · ${catalog.maps.length} 张地图 · ${modes}` +
       (missingCoop ? " · 灰港合作未列入公开目录" : ""));
   } catch {
-    label("online-directory-status", "无法读取 v60115 公开服务。请检查网络及原服证书状态后重试。");
+    label("online-directory-status", `无法读取 ${originalRelease} 公开服务。`);
   }
 }
 
@@ -596,7 +599,7 @@ function renderRoom() {
     community.field.hidden = coop || community.entries.length <= 1;
     community.picker.disabled = busy || coop;
   }
-  page.querySelector(".online-mode").textContent = previewOriginal ? "原版 v60115 · 公开目录"
+  page.querySelector(".online-mode").textContent = previewOriginal ? `原版 ${originalRelease} · 公开目录`
     : coop ? "暮色酒店 · " + COOP_NAME : `${mapName} · 团队死斗 · ${difficulty}人机 · 先到 40 分`;
   page.querySelectorAll(".online-fill").forEach(p => { p.hidden = coop || previewOriginal; });
   page.querySelector("#online-roster .sech span:last-child").textContent = coop ? "四人小队" : "真人优先 · 自动补位";
