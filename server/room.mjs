@@ -2,6 +2,7 @@ import { clearSegment, traceDischarge } from "./ballistics.mjs";
 import { models, familyOf } from "../game/client/weapon-models.js";
 import { visibleEnemy } from "./visibility.mjs";
 import { M200, M200_ACTION, M200_RELOAD } from "../game/client/m200.js";
+import { RPK, RPK_RELOAD } from "../game/client/rpk.js";
 import { encodeWeaponIndex, WEAPON_WIRE_IDS } from "../game/client/weapon-wire.js";
 
 import { randomUUID, randomBytes } from "node:crypto";
@@ -19,8 +20,13 @@ for (const [id, model] of Object.entries(models)) {
 specs.m200 = { id: M200.id, interval: 60 / M200.rpm, mag: M200.mag, reserve: M200.reserve,
   pellets: M200.pellets, damage: M200.dmg[0], farDamage: M200.dmg[1], range: M200.range,
   hip: M200.hip[0], ads: M200.ads, reach: M200.range[1], reloadMs: M200_RELOAD * 1000 };
-const initialWeapons = new Set(["ar", "pistol", "m200"]);
-const wireWeapon = (id, viewer) => id === "m200" && !viewer.supportsM200 ? "ar" : id;
+specs.rpk = { id: RPK.id, interval: 60 / RPK.rpm, mag: RPK.mag, reserve: RPK.reserve,
+  pellets: RPK.pellets, damage: RPK.dmg[0], farDamage: RPK.dmg[1], range: RPK.range,
+  hip: RPK.hip[0], ads: RPK.ads, reloadMs: RPK_RELOAD * 1000 };
+const initialWeapons = new Set(["ar", "pistol", "m200", "rpk"]);
+const supportsWeapon = (id, player) =>
+  (id !== "m200" || player.supportsM200) && (id !== "rpk" || player.supportsRpk);
+const wireWeapon = (id, viewer) => supportsWeapon(id, viewer) ? id : "ar";
 function send(viewer, event) {
   const weapon = wireWeapon(event.weapon, viewer);
   if (weapon !== event.weapon) event = { ...event, weapon };
@@ -109,8 +115,9 @@ export class Room {
     }
     p.profile=profile; p.bot=false; p.peer=peer; p.token=randomBytes(16).toString("hex"); clearTimeout(p.expiry);
     p.supportsM200 = msg.communityWeaponVersion === 2;
-    if (!p.supportsM200 && p.weapon === "m200") equip(p, "ar");
-    const weapons = Object.values(specs).filter(spec => p.supportsM200 || spec.id !== "m200");
+    p.supportsRpk = msg.communityRpk === true;
+    if (!supportsWeapon(p.weapon, p)) equip(p, "ar");
+    const weapons = Object.values(specs).filter(spec => supportsWeapon(spec.id, p));
     peer.send({type:"welcome",room:this.id,...this.content,id:p.id,resume:p.token,inputSeq:p.ack,career:this.career?.progress(profile),weapons});
     this.roster(); return p;
   }
@@ -130,7 +137,7 @@ export class Room {
     if (this.phase!=="live" || !p.alive) return;
     if (e.type==="equip" && WEAPON_WIRE_IDS.community.includes(e.weapon) && e.weapon!==p.weapon) {
       const family=familyOf(e.weapon);
-      const allowed = (family !== "m200" || p.supportsM200) &&
+      const allowed = supportsWeapon(e.weapon, p) &&
         (initialWeapons.has(family) || this.career?.progress(p.profile).unlocked.includes(family));
       if (!allowed) return p.peer.send({type:"error", code:"error.weapon_locked", params:[]});
       if (p.modelsThisLife[family] && p.modelsThisLife[family] !== e.weapon) return;

@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NODE = "24.22.3"
 GIT = "2.56.1"
 SERVER_GAME = (
-    "client/local-account.js", "client/weapon-models.js", "client/weapon-wire.js", "client/m200.js",
+    "client/local-account.js", "client/weapon-models.js", "client/weapon-wire.js", "client/m200.js", "client/rpk.js",
     "client/simulation.js",
     "client/net.js", "client/api-config.js", "client/server-target.js", "client/webrtc.js",
     "client/original-v60115.js", "client/socket-transport.js", "i18n/errors.js", "i18n/zh-CN.js",

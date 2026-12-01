@@ -1,7 +1,8 @@
 import { bind } from "../i18n/dom.js";
 import { m200Enabled } from "./m200.js";
+import { rpkEnabled } from "./rpk.js";
 
-const initialWeapons = ["ar", "pistol", ...(m200Enabled ? ["m200"] : [])];
+const initialWeapons = ["ar", "pistol", ...(m200Enabled ? ["m200"] : []), ...(rpkEnabled ? ["rpk"] : [])];
 
 const labels = { ar: "KR-7", pistol: "STRIX 9", smg: "VESPER", shotgun: "M12" };
 

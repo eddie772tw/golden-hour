@@ -2,7 +2,7 @@ const base = ["ar", "smg", "shotgun", "pistol"];
 
 // These tables are protocol constants. Community additions must be appended.
 export const WEAPON_WIRE_IDS = Object.freeze({
-  community: Object.freeze([...base, "gbull", "chingi", "linbei", "m200"]),
+  community: Object.freeze([...base, "gbull", "chingi", "linbei", "m200", "rpk"]),
   v49221: Object.freeze(base),
   v60115: Object.freeze([...base, "m200"]),
   v71369: Object.freeze([...base, "m200", "rpk"]),

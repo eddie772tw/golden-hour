@@ -288,7 +288,7 @@ export class Connection extends EventTarget {
         this.readSnapshots(wt.datagrams.readable, generation);
         this.emit("status", "正在加入房间…");
         await this.send({ ...hello, ticket, type: "hello",
-          ...(!this.original && { communityWeaponVersion: 2 }) }, identity);
+          ...(!this.original && { communityWeaponVersion: 2, communityRpk: true }) }, identity);
         await accepted;
         current();
       }, this.connectTimeoutMs, "连接超时：请重试，并检查服务器 UDP 端口与证书配置。");

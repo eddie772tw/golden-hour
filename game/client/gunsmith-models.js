@@ -22,14 +22,15 @@ export function installModelSelector(menus) {
   menus._gsRender=function(...args) {
     const result=render.apply(this,args);
     const family=this.gs.w, id=selectedModel(family);
-    if (family === "m200") {
+    if (family === "m200" || family === "rpk") {
       panel.hidden = true;
-      bind(page.querySelector("#gs-cls"), "weapon.sniper");
+      bind(page.querySelector("#gs-cls"), family === "m200" ? "weapon.sniper" : "weapon.lmg");
       const description = page.querySelector("#gs-wdesc");
       description.hidden = false;
-      bind(description, "weapon.m200");
-      globalThis.GHBoot.m200ArtReady.then(available => {
-        if (!available && menus.gs.w === "m200") bind(description, "weapon.m200_missing_art");
+      bind(description, "weapon." + family);
+      const artReady = family === "m200" ? GHBoot.m200ArtReady : GHBoot.rpkArtReady;
+      artReady.then(available => {
+        if (!available && menus.gs.w === family) bind(description, "weapon." + family + "_missing_art");
       });
       return result;
     }
