@@ -83,7 +83,7 @@ function loadMap(root, id, version) {
       (clientScene !== (id==="hotel" ? "hotel" : "gltf")) ||
       manifest.value.worldAsset!=="world.json" || manifest.value.gameplayAsset!=="gameplay.json")
     throw Error("invalid manifest");
-  if (clientScene==="gltf") {
+  if (clientScene==="gltf" || id==="hotel" && version==="3") {
     if (sceneAsset!==`assets/maps/${id}/${version}/scene.glb` ||
         !Number.isInteger(sceneBytes) || sceneBytes<20 || sceneBytes>64*1024*1024 ||
         !/^[0-9a-f]{64}$/.test(sceneSHA256) ||

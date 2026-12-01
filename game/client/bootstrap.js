@@ -1,9 +1,12 @@
-import { weaponDefinition, selectedModel, familyOf, weaponName } from "./weapon-models.js";
+import { weaponDefinition, selectedModel, familyOf, weaponName, weaponRigFamily } from "./weapon-models.js";
 import { loadShopWeaponArt, mountShopWeapon } from "./shop-weapon-art.js";
 import { configureM200, installM200Handling, m200Enabled } from "./m200.js";
 import { loadM200Art, mountM200 } from "./m200-art.js";
+import { configureRPK, rpkEnabled } from "./rpk.js";
+import { loadRPKArt, mountRPK } from "./rpk-art.js";
 const m200ArtReady = loadM200Art();
-const weaponArtReady = Promise.all([loadShopWeaponArt(), m200ArtReady]);
+const rpkArtReady = loadRPKArt();
+const weaponArtReady = Promise.all([loadShopWeaponArt(), m200ArtReady, rpkArtReady]);
 import "../i18n/dom.js";
 import "./touch-controls.js";
 import { installDesktopInput } from "./desktop-input.js";
@@ -64,6 +67,10 @@ const start = performance.now();
 const boot = (globalThis.GHBoot = {
   weaponDefinition, selectedModel, familyOf, weaponName, mountShopWeapon,
   configureM200, mountM200, installM200Handling, m200Enabled, m200ArtReady,
+  configureRPK, mountRPK, rpkArtReady,
+  primaryAvailable: id => ["ar", "smg", "shotgun"].includes(id) ||
+    id === "m200" && m200Enabled || id === "rpk" && rpkEnabled,
+  weaponRigFamily,
   stats,
   runtimeReady,
   createRenderPreparation,

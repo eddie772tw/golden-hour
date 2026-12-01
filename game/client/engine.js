@@ -9,7 +9,7 @@ import {
   ADS,
   SLIDE,
 } from "./simulation.js";
-import { familyOf } from "./weapon-models.js";
+import { familyOf, weaponRigFamily } from "./weapon-models.js";
 import { clearInputState } from "./desktop-input.js";
 import { requestPointerLock } from "./pointer-lock.js";
 import { updateLocomotion } from "./locomotion.js";
@@ -501,7 +501,7 @@ export class Engine extends EventTarget {
       yaw: Math.atan2(-dir.x, -dir.z), pitch: Math.asin(clamp(dir.y, -1, 1)),
     };
     let pending;
-    if (this.net.originalVersion === "v60115") {
+    if (this.net.versionedOriginal) {
       command.weapon = this.ctx.arsenal.slot.def.profileId || this.ctx.arsenal.slot.def.id;
       if (this.usesShotAcks) {
         command.shotSeq = ++this.shotSeq;
@@ -874,7 +874,7 @@ export class Engine extends EventTarget {
       if (r) r.actor.lastShot = this.ctx.time();
       const pos = p.pos.clone().set(e.x, e.y, e.z),
         dir = p.pos.clone().set(e.dx, e.dy, e.dz);
-      this.ctx.audio.gunshot(e.weapon === "m200" ? "ar" : familyOf(e.weapon), pos);
+      this.ctx.audio.gunshot(weaponRigFamily(e.weapon), pos);
       this.ctx.fx.muzzle?.(pos, dir, 1, true);
     }
     if (e.type === "damage" && e.id === this.net.id) {

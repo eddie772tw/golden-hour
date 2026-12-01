@@ -7,8 +7,8 @@ import { decodeSnapshot } from "../game/client/net.js";
 import { WEAPON_WIRE_IDS, encodeWeaponIndex, decodeWeaponIndex } from "../game/client/weapon-wire.js";
 import { emptyProfile, profile, loadout } from "../game/client/progress-ledger.js";
 
-test("M200 and G-Bull snapshot indices remain disjoint by wire format", () => {
-  const expected = ["ar", "smg", "shotgun", "pistol", "gbull", "chingi", "linbei", "m200"];
+test("M200, G-Bull and RPK indices remain disjoint by wire format", () => {
+  const expected = ["ar", "smg", "shotgun", "pistol", "gbull", "chingi", "linbei", "m200", "rpk"];
   assert.deepEqual(WEAPON_WIRE_IDS.community, expected);
   for (const [format, ids] of Object.entries(WEAPON_WIRE_IDS)) for (const [index, id] of ids.entries()) {
     assert.equal(encodeWeaponIndex(id, format), index);

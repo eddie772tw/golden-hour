@@ -1,5 +1,7 @@
 // Only local HTML configuration approves a backend. Remote JSON cannot grant
 // itself permission to send SDP to a different signaling origin.
+import { isVersionedOriginal } from "./original-v60115.js";
+
 const approvedRTCOrigins = new WeakMap();
 const approvedSocketOrigins = new WeakMap();
 
@@ -55,8 +57,8 @@ export async function loadApiConfig(origin, pageURL, request = globalThis.fetch,
     const config = await response.json();
     if (!config || typeof config !== "object" || Array.isArray(config))
       throw Error("联机配置无效，请稍后重试。");
-    if (originalVersion === "v60115") {
-      if (config.protocol !== 1) throw Error("不支持的 v60115 联机协议。");
+    if (isVersionedOriginal(originalVersion)) {
+      if (config.protocol !== 1) throw Error("不支持的原服联机协议。");
       if (config.websocket === true) approvedSocketOrigins.set(config, approved);
     }
     if (config.rtc && typeof config.rtc === "object") {

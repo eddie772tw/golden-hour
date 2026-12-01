@@ -2,7 +2,13 @@ import { decodeWeaponIndex } from "./weapon-wire.js";
 
 export const ORIGINAL_V60115_ORIGIN = "https://156.225.18.250";
 export const ORIGINAL_V60115 = "v60115";
-export const ORIGINAL_V60115_IDENTITY = "v60115 需要 B 站 Toy 授权身份。此客户端没有获准的 Toy 登录流程。";
+export const LATEST_ORIGINAL = "v71369";
+export const ORIGINAL_PUBLIC_ORIGINS = Object.freeze({
+  [ORIGINAL_V60115]: ORIGINAL_V60115_ORIGIN,
+  [LATEST_ORIGINAL]: "https://111.170.156.109:8008",
+});
+export const isVersionedOriginal = version => Object.hasOwn(ORIGINAL_PUBLIC_ORIGINS, version);
+export const ORIGINAL_V60115_IDENTITY = "原服入房需要 B 站 Toy 授权身份；当前提供公开目录预览。";
 export const ORIGINAL_V60115_SITE = "https://www.bilibili.com/toy/golden-hour/index.html";
 
 const roomId = /^[A-F0-9]{8}$/;
@@ -25,7 +31,13 @@ export function validateOriginalV60115Welcome(event) {
   }
 }
 
-export function originalV60115Hello(message, identity) {
+export function originalWeaponBuilds(message, release) {
+  const m200Build = originalV60115Build(message.m200Build);
+  const rpkBuild = release === LATEST_ORIGINAL ? originalV60115Build(message.rpkBuild) : undefined;
+  return { ...(m200Build && { m200Build }), ...(rpkBuild && { rpkBuild }) };
+}
+
+export function originalV60115Hello(message, identity, release = ORIGINAL_V60115) {
   if (typeof identity !== "string" || !identity.trim() || identity.length > 256) {
     const error = Error(ORIGINAL_V60115_IDENTITY);
     error.application = true;
@@ -33,7 +45,7 @@ export function originalV60115Hello(message, identity) {
   }
   const hello = {
     type: "hello", uid: identity.trim(), name: typeof message.name === "string" ? message.name.trim().slice(0, 32) : "",
-    ...(message.m200Build && { m200Build: originalV60115Build(message.m200Build) }),
+    ...originalWeaponBuilds(message, release),
     weaponProtocol: 2, cosmeticDatagrams: true, shotAcks: true,
   };
   if (message.resume) {
@@ -67,7 +79,7 @@ export function originalV60115Room(event) {
   return event;
 }
 
-export function originalV60115Catalog(value) {
+export function originalV60115Catalog(value, release = ORIGINAL_V60115) {
   if (!Array.isArray(value?.maps) || !Array.isArray(value.modes)) throw Error("v60115 服务器目录无效。");
   const modes = new Map();
   for (const mode of value.modes) {
@@ -81,11 +93,18 @@ export function originalV60115Catalog(value) {
         !identifier.test(map.clientScene || "") || typeof map.name !== "string" || maps.has(map.id) ||
         !Array.isArray(map.modes) || !map.modes.length || map.modes.some(id => !modes.has(id)))
       throw Error("v60115 地图目录无效。");
-    if (map.clientScene === "gltf" && (
+    const validateEnvironment = release === LATEST_ORIGINAL;
+    if ((map.clientScene === "gltf" || (validateEnvironment && map.sceneAsset)) && (
       map.sceneAsset !== `assets/maps/${map.id}/${map.version}/scene.glb` ||
       !/^[a-f0-9]{64}$/.test(map.sceneSHA256 || "") || !Number.isSafeInteger(map.sceneBytes) ||
       map.sceneBytes < 20 || map.sceneBytes > 64 * 1024 * 1024))
-      throw Error("v60115 场景版本数据无效。");
+      throw Error("原服场景版本数据无效。");
+    if (validateEnvironment && (map.clientScene === "gltf" || map.sceneAsset)) {
+      const env = map.environment;
+      if (!/^[a-f0-9]{6}$/i.test(env?.background ?? "") || !/^[a-f0-9]{6}$/i.test(env?.fogColor ?? "") ||
+          !Number.isFinite(env?.fogDensity) || env.fogDensity < 0 || env.fogDensity > 1)
+        throw Error("原服场景环境无效。");
+    }
     maps.set(map.id, map);
   }
   if (!maps.get(value.defaultMap)?.modes.includes(value.defaultMode)) throw Error("v60115 默认地图与模式无效。");
@@ -128,12 +147,12 @@ export function decodeZombieRecords(view, layout) {
   return records;
 }
 
-export function decodeOriginalCosmetic(bytes) {
+export function decodeOriginalCosmetic(bytes, format = ORIGINAL_V60115) {
   if (bytes instanceof ArrayBuffer) bytes = new Uint8Array(bytes);
   if (bytes?.byteLength !== 36) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.getUint32(0, true) !== 0x03014748) return null;
-  const id = view.getUint32(4, true), weapon = decodeWeaponIndex(view.getUint8(8), "v60115");
+  const id = view.getUint32(4, true), weapon = decodeWeaponIndex(view.getUint8(8), format);
   const [x, y, z, dx, dy, dz] = Array.from({ length: 6 }, (_, i) => view.getFloat32(12 + i * 4, true));
   if (!id || !weapon || ![x, y, z, dx, dy, dz].every(Number.isFinite)) return null;
   return { type: "shot", id, weapon, x, y, z, dx, dy, dz };

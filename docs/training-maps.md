@@ -1,16 +1,18 @@
 # 離線訓練地圖
 
-單人訓練使用原生酒店作為預設地圖。匯入 v60115 的本機資產後，選單也會列出裝卸貨場（`shipment@3`）及地下變電站（`sublevel-07@4`）。選擇地圖後，等待畫面顯示可部署再按部署。載入中可取消，結算後可用同一張圖再來一局，退出會回到主選單並還原酒店。
+匯入 v71369 的本機資產後，單人訓練預設為新版暮色酒店（`hotel@3`），也可選內建酒店、裝卸貨場（`shipment@3`）及地下變電站（`sublevel-07@4`）。未匯入資產時可直接使用內建酒店。選擇地圖後，等待畫面顯示可部署再按部署。載入中可取消，結算後可用同一張圖再來一局，退出會回到主選單並還原酒店。
 
 ## 本機匯入
 
-用 Python 執行下列指令，並把路徑指向 v60115 封存的 `resources.zip`。
+用 Python 執行下列指令，並把路徑指向 v71369 封存的 `resources.zip`。仍可使用 v60115 封存檔，該版本會匯入 `hotel@2`，其客戶端使用原生酒店場景。
 
 ```console
 python scripts/import_maps.py <resources.zip>
 ```
 
-匯入器會先比對封存 ZIP 與 12 個成員的 SHA-256，接著將已驗證的檔案寫到腳本所在工作樹的 `game/assets/maps/`。該目錄由 Git 忽略。目錄根層為 `catalog.json`，各圖使用 `<id>/<version>/manifest.json`、`world.json`、`gameplay.json`，以及適用於新圖的 `scene.glb`。酒店 `hotel@2` 的版本化資料也會匯入，瀏覽器沿用已內建的酒店場景和遊戲邏輯。
+匯入器會先比對封存 ZIP 與清單成員的 SHA-256，接著將已驗證的檔案寫到腳本所在工作樹的 `game/assets/maps/`。該目錄由 Git 忽略。目錄根層為 `catalog.json`，各圖使用 `<id>/<version>/manifest.json`、`world.json`、`gameplay.json`，以及適用於新圖的 `scene.glb`。
+
+`hotel@3` 使用匯入的靜態建築、導航、出生點及靜態碰撞，並保留客戶端的可破壞玻璃、動態道具、燈光、特效及地面反射。以 `packaging/build_windows.py --upstream-archive <resources.zip>` 打包時，玩家端包含場景，專服包包含對應的版本化 JSON。
 
 ## 客戶端共用 API
 
@@ -22,7 +24,7 @@ python scripts/import_maps.py <resources.zip>
 
 ## 測試
 
-匯入後在有 Python Playwright 及 Edge 的環境執行 `python server/check_training_maps.py`。測試會啟動獨立的 loopback 靜態伺服器，檢查取消下載、兩張新地圖的渲染與出生、AI 路徑與移動、重玩、退出時釋放場景物件和貼圖，以及原生酒店回歸。測試瀏覽器會攔截跨來源請求。
+匯入後在有 Python Playwright 及 Edge 的環境執行 `python server/check_training_maps.py`。測試會啟動獨立的 loopback 靜態伺服器，檢查取消下載、渲染與出生、AI 路徑與移動、重玩、退出時釋放場景資源，以及原生酒店回歸。若已匯入 `hotel@3`，也會檢查靜態場景切換、原有互動物件及地面反射。測試瀏覽器會攔截跨來源請求。
 
 ## GLB 解碼器來源
 

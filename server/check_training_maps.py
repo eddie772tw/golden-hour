@@ -67,7 +67,9 @@ def run(origin):
             () => {
                 const d = GH.debug;
                 window.hotel = { cols: d.world.cols, nodes: d.nav.nodes, panes: d.glass.panes,
-                    props: d.physics.props.length, roots: d.mapRuntime.hotelRoots };
+                    props: d.physics.props.length, roots: d.mapRuntime.hotelRoots,
+                    staticRoots: d.world.meshes.filter(node => node.parent === d.gfx.scene),
+                    hooks: d.world.cols.filter(box => box.pane || box.water || box.onShot || box.onBlast) };
                 window.authoredSpawns = new Map();
                 const respawn = d.match.respawn;
                 d.match.respawn = function(actor, ...args) {
@@ -108,13 +110,17 @@ def run(origin):
         def picker():
             start.click(timeout=30000)
             page.locator('[data-training-map="shipment"]').wait_for()
-            assert page.locator("#training-maps button").count() == 3
+            baked = page.locator('[data-training-map="hotel"][data-training-version="3"]').count() == 1
+            assert page.locator("#training-maps button").count() == (4 if baked else 3)
+            return baked
 
         def deploy():
             button = page.locator("#training-deploy")
             for _ in range(3):
                 button.click(timeout=60000)
                 page.evaluate("async () => { const gfx=GH.debug.gfx; await gfx._deploying; await gfx.whenReady(); }")
+                error = page.locator("#training-status").get_attribute("title")
+                assert not error, error
                 if page.evaluate("GH.G.state === 'playing'"):
                     break
             page.wait_for_function("GH.G.state === 'playing' && GH.debug.match.state === 'countdown'", timeout=30000)
@@ -194,8 +200,53 @@ def run(origin):
             assert cleanup["closed"] == cleanup["expectedImages"], cleanup
             print(map_id, "replay and cleanup", cleanup, flush=True)
 
-        picker()
-        page.locator('[data-training-map="hotel"]').click()
+        baked = picker()
+        if baked:
+            page.locator('[data-training-map="hotel"][data-training-version="3"]').click()
+            deploy()
+            data = page.evaluate("""() => {
+                const d = GH.debug, a = d.mapRuntime.active, root = a.scene.root;
+                const structure = root.getObjectByName('hotel-static');
+                const floors = new Set(d.mapRuntime.hotelReflectionMaterials.values());
+                const mesh = structure.children.find(node => node.visible && node.geometry);
+                window.bakedCheck = {root, disposed: false};
+                mesh.geometry.addEventListener('dispose', () => { window.bakedCheck.disposed = true; });
+                let reflecting = 0;
+                structure.traverse(node => { if (floors.has(node.material)) reflecting++; });
+                return { version: a.ref.version, nodes: d.nav.nodes.length, colliders: d.world.cols.length,
+                    staticCount: a.data.world.colliders.length, panes: d.glass.panes.length,
+                    hooks: hotel.hooks.every(box => d.world.cols.includes(box)),
+                    actors: d.match.actors.length, attached: root.parent === d.gfx.scene,
+                    nativeStaticHidden: hotel.staticRoots.every(node => node.parent === null), reflecting,
+                    visible: structure.children.filter(node => node.visible).length,
+                    unchangedProps: d.physics.props.length === hotel.props && d.glass.panes === hotel.panes };
+            }""")
+            assert (data["version"], data["nodes"], data["staticCount"], data["panes"]) == ("3", 119, 734, 124), data
+            assert data["colliders"] == 859 and data["actors"] == 10 and data["visible"] >= 122, data
+            assert all(data[key] for key in ("hooks", "attached", "nativeStaticHidden", "reflecting", "unchangedProps")), data
+            page.evaluate("() => { window.botStarts=GH.debug.match.bots.map(bot=>bot.pos.clone()); }")
+            page.wait_for_function("""() => GH.debug.match.live && GH.debug.match.bots.some(
+                (bot, i) => bot.path.length > 1 && bot.pos.distanceToSquared(botStarts[i]) > .25)""", timeout=60000)
+            page.evaluate("""() => {
+                const glass = GH.debug.glass;
+                const pane = glass.panes.find(pane => pane.col && !pane.col.off);
+                if (!pane) throw Error('No intact hotel glass');
+                window.bakedCheck.pane = pane;
+                const normal = new GH.debug.mapRuntime.THREE.Vector3(pane.axis === 0 ? 1 : 0, 0, pane.axis === 2 ? 1 : 0);
+                glass.shatter(pane, (pane.a0 + pane.a1) / 2, (pane.y0 + pane.y1) / 2, normal);
+                if (!pane.cascade || !pane.col.off) throw Error('Native glass did not release collision');
+            }""")
+            page.keyboard.press("Escape")
+            button = page.locator('#pg-pause [data-act="quit"]')
+            button.click(timeout=30000)
+            button.click(timeout=30000)
+            start.wait_for()
+            assert hotel_restored()
+            assert page.evaluate("bakedCheck.disposed && bakedCheck.root.parent === null && !bakedCheck.pane.col.off")
+            print("Baked hotel and resource cleanup", json.dumps(data), flush=True)
+            picker()
+        version = "builtin" if baked else "2"
+        page.locator(f'[data-training-map="hotel"][data-training-version="{version}"]').click()
         deploy()
         assert hotel_restored()
         page.wait_for_function("GH.debug.match.live && GH.debug.match.bots.length === 9", timeout=60000)

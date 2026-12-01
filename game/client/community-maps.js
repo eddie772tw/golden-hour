@@ -1,5 +1,6 @@
 import { apiOrigin, loadApiConfig } from "./api-config.js";
 import { protocolError } from "../i18n/errors.js";
+import { isBakedHotel } from "./maps/map-assets.js";
 
 const builtin = { id:"hotel", version:"builtin", revision:"builtin", name:"暮色酒店", clientScene:"hotel" };
 const matches = (entry, room) => entry.id===room?.mapId && entry.version===room.mapVersion && entry.revision===room.mapRevision;
@@ -158,7 +159,7 @@ class CommunitySession {
     const prepared=await runtime.prepareMap(engine.gh,entry,{signal});
     try {
       signal.throwIfAborted();
-      if (entry.clientScene==="gltf" && ![manifest,world,gameplay].every((value,i)=>
+      if ((entry.clientScene==="gltf" || isBakedHotel(entry)) && ![manifest,world,gameplay].every((value,i)=>
         JSON.stringify(value)===JSON.stringify(prepared.data?.[["manifest","world","gameplay"][i]]))) throw mismatch();
     } catch (error) {
       prepared.dispose?.();

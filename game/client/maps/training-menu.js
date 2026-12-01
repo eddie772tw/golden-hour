@@ -19,6 +19,8 @@ export function installTrainingMenu(gh) {
   bind(page.querySelector("h2"), "training.pick");
   bind(deployButton, "training.deploy");
   let catalogRequest, mapRequest, selected, prepared, release;
+  const selectedButton = button => button.dataset.trainingMap === selected.id &&
+    button.dataset.trainingVersion === selected.version;
 
   function cancelPending() {
     catalogRequest?.abort();
@@ -42,19 +44,21 @@ export function installTrainingMenu(gh) {
   }
 
   function labelMap(element, map) {
-    if (["hotel", "shipment", "sublevel-07"].includes(map.id)) bind(element, "training.map." + map.id);
+    if (map.id === "hotel" && map.version === "builtin") bind(element, "training.map.hotelBuiltin");
+    else if (["hotel", "shipment", "sublevel-07"].includes(map.id)) bind(element, "training.map." + map.id);
     else element.textContent = map.id;
   }
 
   function setChoices(choices) {
-    const focused = document.activeElement?.dataset.trainingMap;
+    const focused = document.activeElement?.dataset;
     const buttons = choices.map(map => {
       const button = document.createElement("button"), title = document.createElement("b");
       button.type = "button";
       button.className = "nv";
       button.setAttribute("data-nav", "");
       button.dataset.trainingMap = map.id;
-      button.setAttribute("aria-pressed", String(map.id === selected.id));
+      button.dataset.trainingVersion = map.version;
+      button.setAttribute("aria-pressed", String(selectedButton(button)));
       labelMap(title, map);
       button.append(title);
       button.onclick = () => {
@@ -64,7 +68,8 @@ export function installTrainingMenu(gh) {
       return button;
     });
     list.replaceChildren(...buttons);
-    if (focused) buttons.find(button => button.dataset.trainingMap === focused)?.focus({ preventScroll: true });
+    if (focused?.trainingMap) buttons.find(({ dataset }) => dataset.trainingMap === focused.trainingMap &&
+      dataset.trainingVersion === focused.trainingVersion)?.focus({ preventScroll: true });
   }
 
   async function choose(map) {
@@ -73,7 +78,7 @@ export function installTrainingMenu(gh) {
     prepared = null;
     releaseMap();
     selected = map;
-    for (const button of list.children) button.setAttribute("aria-pressed", String(button.dataset.trainingMap === map.id));
+    for (const button of list.children) button.setAttribute("aria-pressed", String(selectedButton(button)));
     const request = mapRequest = new AbortController();
     bind(backButton, "training.cancel");
     bind(status, "training.loading");

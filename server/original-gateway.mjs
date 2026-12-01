@@ -1,6 +1,6 @@
 import http2 from "node:http2";
 import tls from "node:tls";
-import { ORIGINAL_V60115_ORIGIN } from "../game/client/original-v60115.js";
+import { isVersionedOriginal, ORIGINAL_PUBLIC_ORIGINS } from "../game/client/original-v60115.js";
 import { ORIGINAL_ORIGIN } from "../game/client/api-config.js";
 
 const upstream = new URL(ORIGINAL_ORIGIN);
@@ -35,9 +35,10 @@ export async function originalGateway(req, res, url, localOrigin, connect = conn
     return reply(403, "Local origin required");
   // The new official endpoint is read-only until the app has an approved Toy
   // flow. No browser header, ticket or URL is forwarded.
-  if (url.pathname.startsWith("/api/original/v60115/")) {
-    const name = url.pathname.slice("/api/original/v60115/".length);
-    if (url.search || !["config", "catalog"].includes(name)) return reply(404, "Unknown original API");
+  const [, , , release, name] = url.pathname.split("/");
+  if (url.pathname.startsWith("/api/original/") && isVersionedOriginal(release)) {
+    if (url.search || !["config", "catalog"].includes(name) || url.pathname !== `/api/original/${release}/${name}`)
+      return reply(404, "Unknown original API");
     if (req.method !== "GET") return reply(405, "Method not allowed");
     if (active >= 16) return reply(503, "Original connection limit");
     const abort = new AbortController();
@@ -45,8 +46,8 @@ export async function originalGateway(req, res, url, localOrigin, connect = conn
     res.once("close", close);
     active++;
     try {
-      const response = await fetch(new URL("/api/" + name, ORIGINAL_V60115_ORIGIN), {
-        redirect: "error", signal: AbortSignal.any([abort.signal, AbortSignal.timeout(5000)]),
+      const response = await fetch(new URL("/api/" + name, ORIGINAL_PUBLIC_ORIGINS[release]), {
+        credentials: "omit", redirect: "error", signal: AbortSignal.any([abort.signal, AbortSignal.timeout(5000)]),
       });
       if (!response.ok || !response.headers.get("content-type")?.startsWith("application/json"))
         throw Error("Upstream API unavailable");
@@ -63,7 +64,7 @@ export async function originalGateway(req, res, url, localOrigin, connect = conn
       res.end(Buffer.concat(chunks));
     } catch {
       abort.abort();
-      if (!res.destroyed) reply(502, "v60115 public API unavailable");
+      if (!res.destroyed) reply(502, release + " public API unavailable");
     } finally {
       active--;
       res.off("close", close);

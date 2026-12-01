@@ -5,10 +5,15 @@ export const LEGACY_KEY = "gh_growth_legacy_v1";
 export const LOADOUT_KEY = "gh_loadout_v1";
 export const LEGACY_PREFIX = "gh_legacy_v1_";
 export const LOADOUT_PREFIX = "gh_loadout_v1_";
-export const WEAPON_IDS = ["ar", "smg", "shotgun", "pistol", "m200"];
+export const WEAPON_IDS = ["ar", "smg", "shotgun", "pistol", "m200", "rpk"];
 const COUNTERS = ["xp", "matches", "wins", "kills"];
 const PARTS = ["optic", "muzzle", "underbarrel", "magazine", "stock", "camo"];
 const clone = value => JSON.parse(JSON.stringify(value));
+const emptyWeapon = { kills: 0, headshots: 0 };
+function weaponProgress(value, id) {
+  const weapon = value.weapons[id];
+  return weapon === undefined && (id === "m200" || id === "rpk") ? emptyWeapon : weapon;
+}
 const number = value => {
   if (!Number.isSafeInteger(value) || value < 0) throw Error("invalid progress counter");
   return value;
@@ -21,8 +26,7 @@ export function profile(value) {
   const out = emptyProfile();
   for (const field of COUNTERS) out[field] = number(value[field]);
   for (const id of WEAPON_IDS) {
-    const weapon = value.weapons[id];
-    if (id === "m200" && weapon === undefined) continue; // Pre-v60115 saves have no M200 record.
+    const weapon = weaponProgress(value, id);
     out.weapons[id] = { kills: number(weapon?.kills), headshots: number(weapon?.headshots) };
     if (weapon.headshots > weapon.kills) throw Error("invalid headshots");
   }
@@ -32,20 +36,22 @@ export function profile(value) {
 function combine(a, b, operation) {
   const out = emptyProfile();
   for (const field of COUNTERS) out[field] = operation(a[field], b[field]);
-  for (const id of WEAPON_IDS) for (const field of ["kills", "headshots"]) out.weapons[id][field] = operation(a.weapons[id][field], b.weapons[id][field]);
+  for (const id of WEAPON_IDS) for (const field of ["kills", "headshots"])
+    out.weapons[id][field] = operation(weaponProgress(a, id)[field], weaponProgress(b, id)[field]);
   return profile(out);
 }
 export const addProfile = (a, b) => combine(a, b, (x, y) => number(x + y));
 export const maxProfile = (a, b) => {
   // Divergent legacy saves can contain kills earned with different weapons.
   // Preserve both mastery high-water marks and keep the aggregate consistent.
-  const totalKills = WEAPON_IDS.reduce((n, id) => n + Math.max(a.weapons[id].kills, b.weapons[id].kills), 0);
+  const totalKills = WEAPON_IDS.reduce((n, id) => n + Math.max(weaponProgress(a, id).kills, weaponProgress(b, id).kills), 0);
   return combine({ ...a, kills: Math.max(a.kills, totalKills) }, b, Math.max);
 };
 export const profileDelta = (after, before) => combine(after, before, (x, y) => Math.max(0, x - y));
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export function loadout(value) {
-  if (!value || !["ar", "smg", "shotgun", "m200"].includes(value.primary) || !value.builds || typeof value.builds !== "object") throw Error("invalid loadout");
+  if (!value || value.primary === "pistol" || !WEAPON_IDS.includes(value.primary) ||
+      !value.builds || typeof value.builds !== "object") throw Error("invalid loadout");
   const builds = {};
   for (const id of WEAPON_IDS) {
     const build = {};
